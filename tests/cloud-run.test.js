@@ -125,3 +125,20 @@ test('sanitizes Google failures and non-JSON Cloud Run ingress failures', async 
   assert.equal(rejected.status, 502);
   assert.doesNotMatch(await rejected.text(), /Forbidden/);
 });
+
+test('only the listing route accepts larger JSON and only the photo route relays JPEG', async () => {
+  const headers = { 'x-vercel-oidc-token': 'photo-oidc', 'content-type': 'application/json' };
+  const body = JSON.stringify({ photo: 'x'.repeat(80 * 1024) });
+  const json = identityStub(() => Response.json({ ok: true }));
+  const send = (path) => handleCloudRun(request(path, { method: 'POST', headers, body }), { env, fetcher: json.fetcher });
+  assert.equal((await send('/api/listings')).status, 200);
+  assert.equal((await send('/api/listings/questions')).status, 413);
+  const jpeg = identityStub(() => new Response(new Uint8Array([255, 216, 255]), {
+    headers: { 'content-type': 'image/jpeg' },
+  }));
+  const get = (path) => handleCloudRun(request(path, { headers }), { env, fetcher: jpeg.fetcher });
+  const photo = await get('/api/listings/listing-example/photo');
+  assert.equal(photo.headers.get('x-content-type-options'), 'nosniff');
+  assert.deepEqual(new Uint8Array(await photo.arrayBuffer()), new Uint8Array([255, 216, 255]));
+  assert.equal((await get('/api/listings/listing-example/similar')).status, 502);
+});

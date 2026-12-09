@@ -13,17 +13,20 @@ function parseYen(text) {
   return Number.isSafeInteger(value) && value >= 1 && value <= 100000000 ? value : null;
 }
 
+function apiUrl(path) {
+  const apiPath = '/api/' + path;
+  return __WAN_API_ORIGIN__
+    ? __WAN_API_ORIGIN__ + apiPath
+    : '/api/cloud-run?path=' + encodeURIComponent(apiPath);
+}
+
 async function request(path, body, token) {
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = 'Bearer ' + token;
   const options = { headers, method: body === undefined ? 'GET' : 'POST' };
   if (body !== undefined) options.body = JSON.stringify(body);
-  const apiPath = '/api/' + path;
-  const endpoint = __WAN_API_ORIGIN__
-    ? __WAN_API_ORIGIN__ + apiPath
-    : '/api/cloud-run?path=' + encodeURIComponent(apiPath);
-  const response = await fetch(endpoint, options);
+  const response = await fetch(apiUrl(path), options);
   if (response.status === 204) return null;
   const data = await response.json();
   if (!response.ok) {
@@ -246,8 +249,13 @@ function Results({ items, session, onLogin, onSold }) {
                 <h3>{item.name}</h3>
                 <p className="price">{money(item.price)}</p>
               </div>
+              {item.has_photo && <img className="listing-photo" src={apiUrl(`listings/${encodeURIComponent(item.id)}/photo`)}
+                alt={item.name + 'の出品写真'} loading="lazy" />}
               <p className="attributes">{sources[item.origin]} · {Object.values(item.attributes).join(' · ')}</p>
               {item.description && <p className="description">{item.description}</p>}
+              {item.checks?.length > 0 && <dl className="listing-checks">
+                {item.checks.map(({ label, answer }) => <div key={label}><dt>{label}</dt><dd>{answer}</dd></div>)}
+              </dl>}
               <p className="reason"><strong>推薦理由</strong> {item.reason}</p>
               {item.preferredMatches.length > 0 && <p className="difference">任意条件に一致 · {item.preferredMatches.join('、')}</p>}
               {item.differences.length > 0 && (
@@ -373,9 +381,23 @@ function ListingView({ session }) {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState(null);
-  const [drafting, setDrafting] = useState(false);
-  const descriptionRef = useRef(null);
+  const [name, setName] = useState('');
+  const [photo, setPhoto] = useState(null);
+  const [preview, setPreview] = useState('');
+  const [photoError, setPhotoError] = useState('');
+  const [questions, setQuestions] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const photoInput = useRef(null);
+
+  useEffect(() => {
+    if (!photo) {
+      setPreview('');
+      return;
+    }
+    const url = URL.createObjectURL(photo);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
 
   useEffect(() => {
     request('categories').then(setCategories).catch((problem) => setError(problem.message));
@@ -392,24 +414,44 @@ function ListingView({ session }) {
     }
     const attributes = Object.fromEntries(fields.map(({ key }) => [key, values.get(key)]));
     attributes.brand = values.get('brand');
-    return { category, name: values.get('name'), description: values.get('description'), price, attributes };
+    const checks = Object.fromEntries(questions
+      .map((label, index) => [label, values.get(`check-${index}`)?.trim()])
+      .filter(([, answer]) => answer));
+    return { category, name: name.trim(), description: values.get('description'), price, attributes, checks };
   }
 
-  async function makeDraft(event) {
-    const form = event.currentTarget.form;
-    if (!form.reportValidity()) return;
-    const listing = listingFrom(form);
-    if (!listing) return;
-    setDrafting(true);
+  function selectPhoto(event) {
+    const input = event.currentTarget;
+    const file = input.files[0];
+    setPhotoError('');
+    if (file && (!/\.(jpe?g|png|webp)$/i.test(file.name) || file.size > 2 * 1024 * 1024 || file.size === 0)) {
+      setPhotoError('2 MB以内のJPEG・PNG・WebPを選んでください（HEICは未対応）。');
+      setPhoto(null);
+      input.value = '';
+      return;
+    }
+    setPhoto(file ?? null);
+  }
+
+  function clearPhoto() {
+    photoInput.current.value = '';
+    setPhoto(null);
+    setPhotoError('');
+  }
+
+  async function suggest(event) {
+    event.preventDefault();
+    if (!name.trim() || photoError) return;
+    setLoading(true);
     setError('');
-    setDraft(null);
     try {
-      const data = await request('listings/draft', { ...listing, description: '' }, session.token);
-      setDraft(data.description);
-    } catch (problem) {
-      setError(problem.message);
+      const data = await request('listings/questions', { name: name.trim() }, session.token);
+      setQuestions(data.questions);
+    } catch {
+      setQuestions([]);
+      setError('確認項目を取得できませんでした。手入力で続けられます。');
     } finally {
-      setDrafting(false);
+      setLoading(false);
     }
   }
 
@@ -421,8 +463,16 @@ function ListingView({ session }) {
     setSaved(false);
     setError('');
     try {
+      if (photo) {
+        const { result } = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader);
+          reader.onerror = () => reject(new Error('写真を読み込めませんでした。'));
+          reader.readAsDataURL(photo);
+        });
+        listing.photo = result.split(',')[1];
+      }
       await request('listings', listing, session.token);
-      setDraft(null);
       setSaved(true);
     } catch (problem) {
       setError(problem.message);
@@ -434,23 +484,49 @@ function ListingView({ session }) {
   return (
     <>
       <h1>出品する</h1>
-      <form className="search-form" onSubmit={submit}>
+      <form className="search-form" hidden={questions !== null} onSubmit={suggest}>
+        <div className="field">
+          <label htmlFor="listing-photo">商品写真（任意）</label>
+          <input id="listing-photo" ref={photoInput} type="file" accept=".jpg,.jpeg,.png,.webp" disabled={loading} onChange={selectPhoto} />
+          {preview && <>
+            <img className="listing-photo" src={preview} alt="選択した商品写真" />
+            <button type="button" className="list-button" disabled={loading} onClick={clearPhoto}>写真を外す</button>
+          </>}
+          {photoError && <>
+            <p className="error" role="alert">{photoError}</p>
+            <button type="button" className="list-button" onClick={clearPhoto}>写真なしで続ける</button>
+          </>}
+        </div>
+        <div className="field">
+          <label htmlFor="listing-name">商品名</label>
+          <input id="listing-name" value={name} maxLength={100} required disabled={loading}
+            onChange={(event) => setName(event.target.value)} />
+        </div>
+        <button type="submit" className="search-button" disabled={loading || !name.trim() || !!photoError}>
+          {loading ? '確認項目を取得中' : 'AIで確認項目を提案'}
+        </button>
+      </form>
+      {questions !== null && <form className="search-form" onSubmit={submit}>
+        <div className="page-heading">
+          <h2>{name}</h2>
+          {!saved && <button type="button" className="list-button" disabled={busy} onClick={() => {
+            setQuestions(null);
+            setError('');
+          }}>商品名・写真を変更</button>}
+        </div>
+        {preview && <img className="listing-photo" src={preview} alt="選択した商品写真" />}
         <div className="field">
           <label htmlFor="category">カテゴリ</label>
           <div className="select-wrap">
-            <select id="category" value={category} required disabled={busy || drafting}
-              onChange={(event) => { setCategory(event.target.value); setSaved(false); setDraft(null); }}>
+            <select id="category" value={category} required disabled={busy || saved}
+              onChange={(event) => { setCategory(event.target.value); }}>
               <option value="">選択してください</option>
               {categories.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
             </select>
           </div>
         </div>
         {category && (
-          <fieldset className="field listing-fields" key={category} disabled={busy || drafting || saved}>
-            <div className="field">
-              <label htmlFor="listing-name">商品名</label>
-              <input id="listing-name" name="name" type="text" maxLength={100} required />
-            </div>
+          <fieldset className="field listing-fields" key={category} disabled={busy || saved}>
             <Yens id="listing-price" label="出品価格" name="price" />
             <div className="field">
               <label htmlFor="brand">ブランド</label>
@@ -459,21 +535,19 @@ function ListingView({ session }) {
             {fields.map(({ key, label, values }) => (
               <Select key={key} id={'listing-' + key} label={label} values={values} name={key} required />
             ))}
+            {questions.length > 0 && <fieldset className="field listing-fields">
+              <legend>AIが提案した確認項目（任意）</legend>
+              {questions.map((label, index) => (
+                <div key={label} className="field">
+                  <label htmlFor={`check-${index}`}>{label}</label>
+                  <input id={`check-${index}`} name={`check-${index}`} type="text" maxLength={100} />
+                </div>
+              ))}
+            </fieldset>}
             <div className="field">
               <label htmlFor="description">商品説明（任意）</label>
-              <textarea id="description" name="description" ref={descriptionRef} maxLength={600} rows={3} />
+              <textarea id="description" name="description" maxLength={600} rows={3} />
             </div>
-            <button type="button" className="list-button" onClick={makeDraft}>
-              {drafting ? '下書きを作成中' : 'Geminiで説明の下書き'}
-            </button>
-            {draft !== null && (
-              <div className="draft-output">
-                <p className="description">{draft}</p>
-                <button type="button" className="list-button"
-                  onClick={() => { descriptionRef.current.value = draft; setDraft(null); }}>説明に反映</button>
-                <button type="button" className="list-button" onClick={() => setDraft(null)}>閉じる</button>
-              </div>
-            )}
             <button type="submit" className="search-button">出品を登録</button>
           </fieldset>
         )}
@@ -481,10 +555,16 @@ function ListingView({ session }) {
         {saved && (
           <div className="page-heading">
             <p role="status">出品を登録しました。</p>
-            <button className="list-button" type="button" onClick={() => { setCategory(''); setSaved(false); }}>続けて出品</button>
+            <button className="list-button" type="button" onClick={() => {
+              setName('');
+              clearPhoto();
+              setCategory('');
+              setQuestions(null);
+              setSaved(false);
+            }}>続けて出品</button>
           </div>
         )}
-      </form>
+      </form>}
     </>
   );
 }

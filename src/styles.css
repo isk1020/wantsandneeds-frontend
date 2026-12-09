@@ -309,3 +309,17 @@ main h1 { margin: 0 0 1.15rem; font-size: clamp(1.55rem, 5vw, 2.25rem); overflow
 .draft-output { border: 1px solid #dedee1; border-radius: .5rem; padding: .65rem; }
 .draft-output .description { margin: 0 0 .6rem; }
 .draft-output button { margin-inline-end: .4rem; }
+
+.search-form[hidden] { display: none; }
+
+.listing-photo {
+  display: block;
+  width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.listing-checks { margin: 0; }
+.listing-checks div { display: flex; gap: .5rem; overflow-wrap: anywhere; }
+.listing-checks dd { margin: 0; }

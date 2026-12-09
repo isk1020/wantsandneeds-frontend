@@ -3,9 +3,11 @@ import { createHash } from 'node:crypto';
 const STS = 'https://sts.googleapis.com/v1/token';
 const CREDENTIALS = 'https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/';
 const JSON_BODY_LIMIT = 64 * 1024;
+const LISTING_BODY_LIMIT = 4 * Math.ceil(2 * 1024 * 1024 / 3) + 16 * 1024;
+const PHOTO_PATH = /^\/api\/listings\/[A-Za-z0-9_-]{1,100}\/photo$/;
 const PATHS = {
-  GET: /^(?:\/api\/(?:categories|suggestions)|\/api\/listings\/[A-Za-z0-9_-]{1,100}\/similar)$/,
-  POST: /^(?:\/api\/(?:search|listings|listings\/draft|auth\/(?:login|logout|register))|\/api\/listings\/[A-Za-z0-9_-]{1,100}\/purchase)$/,
+  GET: /^(?:\/api\/(?:categories|suggestions)|\/api\/listings\/[A-Za-z0-9_-]{1,100}\/(?:similar|photo))$/,
+  POST: /^(?:\/api\/(?:search|listings|listings\/(?:draft|questions)|auth\/(?:login|logout|register))|\/api\/listings\/[A-Za-z0-9_-]{1,100}\/purchase)$/,
 };
 
 let cachedToken;
@@ -84,16 +86,18 @@ export async function handleCloudRun(request, { env = process.env, fetcher = fet
   if (!target) return error(404, '指定されたAPIは利用できません。');
 
   let body;
+  const route = target.split('?')[0];
+  const bodyLimit = route === '/api/listings' ? LISTING_BODY_LIMIT : JSON_BODY_LIMIT;
   if (request.method === 'POST') {
     const mediaType = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
     if (mediaType !== 'application/json') return error(415, 'JSONでリクエストしてください。');
-    if (Number(request.headers.get('content-length')) > JSON_BODY_LIMIT) return error(413, 'リクエストが大きすぎます。');
+    if (Number(request.headers.get('content-length')) > bodyLimit) return error(413, 'リクエストが大きすぎます。');
     try {
       body = await request.arrayBuffer();
     } catch {
       return error(400, 'リクエストを読み取れませんでした。');
     }
-    if (body.byteLength > JSON_BODY_LIMIT) return error(413, 'リクエストが大きすぎます。');
+    if (body.byteLength > bodyLimit) return error(413, 'リクエストが大きすぎます。');
   }
 
   const oidc = request.headers.get('x-vercel-oidc-token');
@@ -107,8 +111,9 @@ export async function handleCloudRun(request, { env = process.env, fetcher = fet
   }
 
   try {
+    const photo = request.method === 'GET' && PHOTO_PATH.test(route);
     const headers = {
-      accept: 'application/json',
+      accept: photo ? 'image/jpeg, application/json' : 'application/json',
       'x-serverless-authorization': 'Bearer ' + idToken,
     };
     if (body) headers['content-type'] = 'application/json';
@@ -120,6 +125,11 @@ export async function handleCloudRun(request, { env = process.env, fetcher = fet
     });
     if (upstream.status === 204) return new Response(null, { status: 204, headers: noStore });
     const mediaType = upstream.headers.get('content-type');
+    if (photo && upstream.ok && mediaType === 'image/jpeg') {
+      return new Response(upstream.body, {
+        headers: { ...noStore, 'content-type': mediaType, 'x-content-type-options': 'nosniff' },
+      });
+    }
     if (!mediaType || !/^application\/(?:json|[\w.+-]+\+json)(?:\s*;|$)/i.test(mediaType)) {
       await upstream.body?.cancel();
       return error(502, 'Cloud RunからアプリAPIの応答を受け取れませんでした。');
