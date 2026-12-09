@@ -19,7 +19,11 @@ async function request(path, body, token) {
   if (token) headers.Authorization = 'Bearer ' + token;
   const options = { headers, method: body === undefined ? 'GET' : 'POST' };
   if (body !== undefined) options.body = JSON.stringify(body);
-  const response = await fetch(__WAN_API_ORIGIN__ + '/api/' + path, options);
+  const apiPath = '/api/' + path;
+  const endpoint = __WAN_API_ORIGIN__
+    ? __WAN_API_ORIGIN__ + apiPath
+    : '/api/cloud-run?path=' + encodeURIComponent(apiPath);
+  const response = await fetch(endpoint, options);
   if (response.status === 204) return null;
   const data = await response.json();
   if (!response.ok) {

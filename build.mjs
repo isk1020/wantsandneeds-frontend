@@ -1,17 +1,15 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 
-const configuredOrigin = process.env.WAN_API_ORIGIN;
-if (process.env.VERCEL === '1' && !configuredOrigin) {
-  throw new Error('Set WAN_API_ORIGIN to the deployed API origin.');
-}
-const apiOrigin = new URL(configuredOrigin || 'http://127.0.0.1:8000');
-if (!['http:', 'https:'].includes(apiOrigin.protocol) || apiOrigin.username || apiOrigin.password
-    || apiOrigin.pathname !== '/' || apiOrigin.search || apiOrigin.hash) {
-  throw new Error('WAN_API_ORIGIN must be an HTTP(S) origin without a path or credentials.');
-}
-if (process.env.VERCEL === '1' && apiOrigin.protocol !== 'https:') {
-  throw new Error('A Vercel build requires an HTTPS API origin.');
+const onVercel = process.env.VERCEL === '1';
+let apiOrigin = '';
+if (!onVercel) {
+  const localOrigin = new URL(process.env.WAN_API_ORIGIN || 'http://127.0.0.1:8000');
+  if (!['http:', 'https:'].includes(localOrigin.protocol) || localOrigin.username || localOrigin.password
+      || localOrigin.pathname !== '/' || localOrigin.search || localOrigin.hash) {
+    throw new Error('WAN_API_ORIGIN must be an HTTP(S) origin without a path or credentials.');
+  }
+  apiOrigin = localOrigin.origin;
 }
 
 const bundle = await build({
@@ -22,7 +20,7 @@ const bundle = await build({
   legalComments: 'inline',
   define: {
     'process.env.NODE_ENV': '"production"',
-    __WAN_API_ORIGIN__: JSON.stringify(apiOrigin.origin),
+    __WAN_API_ORIGIN__: JSON.stringify(apiOrigin),
   },
   write: false,
 });
