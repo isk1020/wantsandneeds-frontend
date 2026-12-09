@@ -1,0 +1,17 @@
+{
+  "name": "wantsandneeds",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "npm run build && python3 -m http.server 3000 --bind 127.0.0.1 --directory dist"
+  },
+  "dependencies": {
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.3"
+  }
+}
