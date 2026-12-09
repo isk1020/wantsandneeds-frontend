@@ -375,6 +375,81 @@ function SearchView({ session, onLogin }) {
   );
 }
 
+function ListingPrice({ categoryLabel, brand, condition, text, setText }) {
+  const [reference, setReference] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const amount = parseYen(text);
+  const sliderValue = Math.min(100000, Math.max(500, Math.round((amount ?? 30000) / 500) * 500));
+  const normalize = (value) => value?.normalize('NFKC').trim().toLowerCase();
+
+  async function comparePrices() {
+    setLoading(true);
+    setReference(null);
+    try {
+      const { items } = await request('search', {
+        query: categoryLabel, budget: 100000000, conditions: { required: { condition: [condition] } },
+      });
+      const matching = items.filter((item) =>
+        normalize(item.attributes.brand) === normalize(brand) && item.status !== 'sold');
+      setReference({
+        listing: matching.filter((item) => item.origin === 'listing').map((item) => item.price),
+        sample: matching.filter((item) => item.origin === 'sample').map((item) => item.price),
+      });
+    } catch {
+      setReference({ error: true });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function describe(prices) {
+    const low = Math.min(...prices);
+    const high = Math.max(...prices);
+    return low === high ? money(low) : `${yen.format(low)}〜${money(high)}`;
+  }
+
+  // Illustrative UI fixture only. Never used to recommend or persist a real price.
+  const trial = amount >= 15000 && amount <= 50000
+    ? Math.round((70 - (amount - 28000) / 150) / 5) * 5 : null;
+  const rangeStart = trial === null ? null : Math.max(5, Math.min(90, trial - 5));
+  return (
+    <section className="listing-price" aria-label="価格設定">
+      <Yens id="listing-price" label="出品価格" name="price" value={text}
+        placeholder="例：28,000" onChange={(event) => setText(event.target.value)} />
+      <input id="listing-price-slider" className="listing-price-slider" type="range" aria-label="価格スライダー"
+        aria-valuetext={money(sliderValue)} min="500" max="100000" step="500" value={sliderValue}
+        onPointerUp={(event) => { if (!text) setText(event.currentTarget.value); }}
+        onKeyDown={(event) => {
+          if (!text && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+            setText(String(sliderValue));
+          }
+        }}
+        onChange={(event) => setText(event.target.value)} />
+      <div className="listing-price-limits" aria-hidden="true"><span>500円</span><span>100,000円</span></div>
+      <div className="listing-price-reference">
+        <button type="button" className="list-button" onClick={comparePrices} disabled={loading}>
+          {loading ? '比較中…' : '参考価格を見る'}
+        </button>
+        {reference && <div role="status">
+          {reference.error ? '参考価格を取得できませんでした。' : <>
+            {reference.listing.length > 0 && <p>同じカテゴリ・ブランド・状態の出品価格：{describe(reference.listing)}</p>}
+            {reference.sample.length > 0 && <p>サンプル出品価格：{describe(reference.sample)}</p>}
+            {!reference.listing.length && !reference.sample.length && <p>同じ条件の出品がありません。</p>}
+          </>}
+        </div>}
+      </div>
+      <p className="listing-price-note">7日以内の売れやすさ：成約データ不足</p>
+      <details className="listing-price-demo">
+        <summary>売れやすさの表示デモ</summary>
+        <p>仮のベースの例。入力した商品の予測ではありません。</p>
+        <output>{rangeStart !== null
+          ? `7日以内（サンプル）：${rangeStart}〜${rangeStart + 10}%`
+          : '15,000〜50,000円の間で動かしてください。'}</output>
+      </details>
+    </section>
+  );
+}
+
 function ListingView({ session }) {
   const [categories, setCategories] = useState([]);
   const [category, setCategory] = useState('');
@@ -382,6 +457,9 @@ function ListingView({ session }) {
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
+  const [brand, setBrand] = useState('');
+  const [condition, setCondition] = useState('');
+  const [priceText, setPriceText] = useState('');
   const [photo, setPhoto] = useState(null);
   const [preview, setPreview] = useState('');
   const [photoError, setPhotoError] = useState('');
@@ -519,7 +597,7 @@ function ListingView({ session }) {
           <label htmlFor="category">カテゴリ</label>
           <div className="select-wrap">
             <select id="category" value={category} required disabled={busy || saved}
-              onChange={(event) => { setCategory(event.target.value); }}>
+              onChange={(event) => { setCategory(event.target.value); setBrand(''); setCondition(''); }}>
               <option value="">選択してください</option>
               {categories.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
             </select>
@@ -527,13 +605,14 @@ function ListingView({ session }) {
         </div>
         {category && (
           <fieldset className="field listing-fields" key={category} disabled={busy || saved}>
-            <Yens id="listing-price" label="出品価格" name="price" />
             <div className="field">
               <label htmlFor="brand">ブランド</label>
-              <input id="brand" name="brand" type="text" maxLength={40} placeholder="不明の場合は「不明」" required />
+              <input id="brand" name="brand" type="text" maxLength={40} placeholder="不明の場合は「不明」"
+                value={brand} onChange={(event) => setBrand(event.target.value)} required />
             </div>
             {fields.map(({ key, label, values }) => (
-              <Select key={key} id={'listing-' + key} label={label} values={values} name={key} required />
+              <Select key={key} id={'listing-' + key} label={label} values={values} name={key} required
+                {...(key === 'condition' ? { value: condition, onChange: (event) => setCondition(event.target.value) } : {})} />
             ))}
             {questions.length > 0 && <fieldset className="field listing-fields">
               <legend>AIが提案した確認項目（任意）</legend>
@@ -548,6 +627,10 @@ function ListingView({ session }) {
               <label htmlFor="description">商品説明（任意）</label>
               <textarea id="description" name="description" maxLength={600} rows={3} />
             </div>
+            {brand.trim() && condition && <ListingPrice
+              key={JSON.stringify([brand.trim(), condition])}
+              categoryLabel={categories.find((entry) => entry.key === category)?.label}
+              brand={brand.trim()} condition={condition} text={priceText} setText={setPriceText} />}
             <button type="submit" className="search-button">出品を登録</button>
           </fieldset>
         )}
@@ -559,6 +642,9 @@ function ListingView({ session }) {
               setName('');
               clearPhoto();
               setCategory('');
+              setBrand('');
+              setCondition('');
+              setPriceText('');
               setQuestions(null);
               setSaved(false);
             }}>続けて出品</button>

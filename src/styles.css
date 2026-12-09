@@ -323,3 +323,11 @@ main h1 { margin: 0 0 1.15rem; font-size: clamp(1.55rem, 5vw, 2.25rem); overflow
 .listing-checks { margin: 0; }
 .listing-checks div { display: flex; gap: .5rem; overflow-wrap: anywhere; }
 .listing-checks dd { margin: 0; }
+
+.listing-price { border: 1px solid #dbdbde; border-radius: .75rem; background: #f8f8f9; padding: .9rem; min-width: 0; }
+.listing-price-slider { display: block; width: 100%; min-height: 2.75rem; margin: .25rem 0 0; accent-color: #414247; }
+.listing-price-limits { display: flex; justify-content: space-between; gap: .5rem; font-size: .8rem; color: var(--text-muted); }
+.listing-price-reference { display: grid; justify-items: start; gap: .4rem; margin-top: .65rem; }
+.listing-price-reference p, .listing-price-note, .listing-price-demo p { font-size: .875rem; margin: .4rem 0; }
+.listing-price-demo summary { font-size: .875rem; font-weight: 650; cursor: pointer; }
+.listing-price-demo output { display: block; font-size: .9rem; font-weight: 700; }
