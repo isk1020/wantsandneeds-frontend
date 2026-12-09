@@ -37,25 +37,12 @@ p { margin: 0; }
 }
 
 .wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: .65rem;
-  font-size: 1.06rem;
-  font-weight: 750;
-  letter-spacing: -.035em;
-}
-
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: .56rem;
-  color: #fff;
-  background: var(--action);
-  font-size: .97rem;
-  font-weight: 800;
-  letter-spacing: 0;
+  display: block;
+  flex: 0 1 auto;
+  width: clamp(11rem, 47vw, 18rem);
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
 }
 
 .list-button {

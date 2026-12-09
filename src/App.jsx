@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import categoryIllustrations from './assets/category-illustrations.webp';
+import wordmark from './assets/wantsandneeds-wordmark.svg';
 
 const yen = new Intl.NumberFormat('ja-JP');
 const money = (value) => yen.format(value) + '円';
@@ -752,7 +753,7 @@ function App() {
     <>
       <header className="site-header">
         <div className="header-content">
-          <span className="wordmark"><span className="brand-mark" aria-hidden="true">W</span>WantsAndNeeds</span>
+          <img className="wordmark" src={wordmark} alt="WantsAndNeeds" width="739" height="82" />
           <div className="header-actions">
             {view !== 'search' && (
               <button className="list-button" type="button" onClick={() => setView('search')}>商品を探す</button>

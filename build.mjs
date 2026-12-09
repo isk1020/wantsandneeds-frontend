@@ -15,7 +15,7 @@ if (!onVercel) {
 const bundle = await build({
   entryPoints: ['src/App.jsx'],
   bundle: true,
-  loader: { '.webp': 'dataurl' },
+  loader: { '.webp': 'dataurl', '.svg': 'dataurl' },
   minify: true,
   legalComments: 'inline',
   define: {
