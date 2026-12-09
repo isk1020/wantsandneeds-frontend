@@ -272,7 +272,7 @@ function Results({ items, session, onLogin, onSold }) {
   );
 }
 
-function SearchView({ session, onLogin }) {
+function SearchView({ session, onLogin, onSell }) {
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState(null);
   const [budget, setBudget] = useState('');
@@ -332,6 +332,8 @@ function SearchView({ session, onLogin }) {
     }
   }
 
+  const sellButton = <button className="list-button" type="button" onClick={onSell}>出品</button>;
+
   if (draft === null) {
     return (
       <>
@@ -344,6 +346,7 @@ function SearchView({ session, onLogin }) {
           </div>
           {error && <p className="error" role="alert">{error}</p>}
           <button type="submit" className="search-button" disabled={busy}>価格帯・条件を見る</button>
+          {sellButton}
         </form>
       </>
     );
@@ -356,7 +359,7 @@ function SearchView({ session, onLogin }) {
         <button className="list-button" type="button" onClick={editQuery} disabled={busy}>商品名を変更</button>
       </div>
       {draft.category === null ? (
-        <div className="empty"><h2>商品名に合うカテゴリがありません</h2></div>
+        <div className="empty"><h2>商品名に合うカテゴリがありません</h2>{sellButton}</div>
       ) : (
         <form className="search-form" onSubmit={submit}>
           <PriceBands category={draft.category} bands={draft.bands} budget={budget} onPick={(amount) => setBudget(String(amount))} />
@@ -365,6 +368,7 @@ function SearchView({ session, onLogin }) {
           <Conditions fields={draft.fields} selected={selected} onChange={changeCondition} />
           {error && <p className="error" role="alert">{error}</p>}
           <button type="submit" className="search-button" disabled={busy}>条件に合う商品を探す</button>
+          {sellButton}
         </form>
       )}
       {results && (
@@ -739,9 +743,7 @@ function App() {
         <div className="header-content">
           <span className="wordmark"><span className="brand-mark" aria-hidden="true">W</span>WantsAndNeeds</span>
           <div className="header-actions">
-            {view === 'search' ? (
-              <button className="list-button" type="button" onClick={() => session ? setView('listing') : openAuth('listing')}>出品</button>
-            ) : (
+            {view !== 'search' && (
               <button className="list-button" type="button" onClick={() => setView('search')}>商品を探す</button>
             )}
             {session ? <button className="list-button" type="button" onClick={signOut}>ログアウト</button>
@@ -751,7 +753,8 @@ function App() {
       </header>
       <main>
         {authError && <p className="error" role="alert">{authError}</p>}
-        <div hidden={view !== 'search'}><SearchView session={session} onLogin={() => openAuth('search')} /></div>
+        <div hidden={view !== 'search'}><SearchView session={session} onLogin={() => openAuth('search')}
+          onSell={() => session ? setView('listing') : openAuth('listing')} /></div>
         {view === 'listing' && session && <ListingView session={session} />}
         {view === 'auth' && <AuthView onLogin={(accountSession) => { setSession(accountSession); setView(afterLogin); }} />}
       </main>
