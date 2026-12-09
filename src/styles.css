@@ -331,3 +331,9 @@ main h1 { margin: 0 0 1.15rem; font-size: clamp(1.55rem, 5vw, 2.25rem); overflow
 .listing-price-reference p, .listing-price-note, .listing-price-demo p { font-size: .875rem; margin: .4rem 0; }
 .listing-price-demo summary { font-size: .875rem; font-weight: 650; cursor: pointer; }
 .listing-price-demo output { display: block; font-size: .9rem; font-weight: 700; }
+
+.home-actions { display: grid; grid-auto-rows: 1fr; gap: 1.75rem; }
+.home-action { display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+.home-action > h2 { margin: 0 0 1.15rem; font-size: clamp(1.55rem, 5vw, 2.25rem); overflow-wrap: anywhere; }
+.home-sell-card { grid-template-rows: minmax(3.125rem, 1fr) auto; }
+.home-sell-icon { place-self: center; color: var(--text-muted); }

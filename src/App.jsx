@@ -336,19 +336,30 @@ function SearchView({ session, onLogin, onSell }) {
 
   if (draft === null) {
     return (
-      <>
-        <h1>商品を探す</h1>
-        <form className="search-form" onSubmit={suggest}>
-          <div className="field">
-            <label htmlFor="product">商品名</label>
-            <input id="product" type="text" value={query} placeholder="例：エレキベース"
-              maxLength={100} required onChange={(event) => setQuery(event.target.value)} />
+      <div className="home-actions">
+        <section className="home-action" aria-labelledby="find-title">
+          <h1 id="find-title">商品を探す</h1>
+          <form className="search-form" onSubmit={suggest}>
+            <div className="field">
+              <label htmlFor="product">商品名</label>
+              <input id="product" type="text" value={query} placeholder="例：エレキベース"
+                maxLength={100} required onChange={(event) => setQuery(event.target.value)} />
+            </div>
+            {error && <p className="error" role="alert">{error}</p>}
+            <button type="submit" className="search-button" disabled={busy}>価格帯・条件を見る</button>
+          </form>
+        </section>
+        <section className="home-action" aria-labelledby="sell-title">
+          <h2 id="sell-title">商品を出品する</h2>
+          <div className="search-form home-sell-card">
+            <svg className="home-sell-icon" width="40" height="40" viewBox="0 0 32 32" fill="none" stroke="currentColor"
+              strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+              <path d="M5 10.5 16 5l11 5.5v11L16 27 5 21.5v-11Z M5 10.5 16 16l11-5.5 M16 16v11 M10.5 7.75l11 5.5" />
+            </svg>
+            <button type="button" className="search-button" onClick={onSell}>出品をはじめる</button>
           </div>
-          {error && <p className="error" role="alert">{error}</p>}
-          <button type="submit" className="search-button" disabled={busy}>価格帯・条件を見る</button>
-          {sellButton}
-        </form>
-      </>
+        </section>
+      </div>
     );
   }
 
