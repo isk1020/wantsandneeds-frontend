@@ -284,3 +284,28 @@ main h1 { margin: 0 0 1.15rem; font-size: clamp(1.55rem, 5vw, 2.25rem); overflow
 @media (max-width: 36rem) {
   main { padding-top: 1.6rem; }
 }
+
+.header-actions, .sale-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.header-content { gap: .65rem; }
+.sale-actions, .sale-note { margin-top: .6rem; }
+.sale-note { font-weight: 700; font-size: .875rem; }
+.field .account-input {
+  width: 100%;
+  min-height: 2.75rem;
+  background: #fafafa;
+  padding: .5rem .7rem;
+  border: 1px solid #c8c8cc;
+  border-radius: .5rem;
+  font: inherit;
+}
+@media (max-width: 25rem) {
+  .header-actions { justify-content: flex-end; }
+  .header-actions .list-button { padding-inline: .5rem; }
+}
+
+.similar-products { margin-top: .5rem; }
+.similar-list { margin: .5rem 0 0; padding-inline-start: 1.1rem; font-size: .875rem; }
+.similar-list li + li { margin-top: .3rem; }
+.draft-output { border: 1px solid #dedee1; border-radius: .5rem; padding: .65rem; }
+.draft-output .description { margin: 0 0 .6rem; }
+.draft-output button { margin-inline-end: .4rem; }

@@ -13,13 +13,20 @@ function parseYen(text) {
   return Number.isSafeInteger(value) && value >= 1 && value <= 100000000 ? value : null;
 }
 
-async function request(path, body) {
-  const options = body === undefined ? {} : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  };
+async function request(path, body, token) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const options = { headers, method: body === undefined ? 'GET' : 'POST' };
+  if (body !== undefined) options.body = JSON.stringify(body);
   const response = await fetch(__WAN_API_ORIGIN__ + '/api/' + path, options);
+  if (response.status === 204) return null;
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || '通信に失敗しました。');
+  if (!response.ok) {
+    const error = new Error(data.error || '通信に失敗しました。');
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 
@@ -138,7 +145,84 @@ function Conditions({ fields, selected, onChange }) {
   ));
 }
 
-function Results({ items }) {
+function PurchaseAction({ item, session, onLogin, onSold }) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function purchase() {
+    setBusy(true);
+    setError('');
+    try {
+      await request(`listings/${encodeURIComponent(item.id)}/purchase`, {}, session.token);
+      onSold(item.id);
+    } catch (problem) {
+      if (problem.status === 409) onSold(item.id);
+      else setError(problem.message);
+    } finally {
+      setBusy(false);
+      setConfirming(false);
+    }
+  }
+
+  if (item.status === 'sold') return <p className="sale-note" role="status">売却済み</p>;
+  if (!item.seller_id) return null;
+  if (session?.account.id === item.seller_id) return <p className="sale-note">自分の出品</p>;
+
+  return (
+    <div className="sale-actions">
+      {confirming && session ? (
+        <>
+          <p>{money(item.price)}で購入しますか？（決済なし）</p>
+          <button type="button" className="list-button" onClick={purchase} disabled={busy}>購入を確定</button>
+          <button type="button" className="list-button" onClick={() => setConfirming(false)} disabled={busy}>キャンセル</button>
+        </>
+      ) : (
+        <button type="button" className="list-button" onClick={() => session ? setConfirming(true) : onLogin()}>購入する</button>
+      )}
+      {error && <p role="alert" className="error">{error}</p>}
+    </div>
+  );
+}
+
+function SimilarProducts({ item }) {
+  const [items, setItems] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (item.status === 'sold') return null;
+
+  async function loadSimilar() {
+    if (items !== null) {
+      setItems(null);
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      setItems((await request(`listings/${encodeURIComponent(item.id)}/similar`)).items);
+    } catch (problem) {
+      setError(problem.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="similar-products">
+      <button type="button" className="list-button" onClick={loadSimilar} disabled={busy}
+        aria-expanded={items !== null}>{items === null ? '類似商品を見る' : '類似商品を閉じる'}</button>
+      {error && <p className="error" role="alert">{error}</p>}
+      {items?.length === 0 && <p role="status">類似商品はありません。</p>}
+      {items?.length > 0 && (
+        <ul className="similar-list">
+          {items.map((entry) => <li key={entry.id}>{entry.name} · {money(entry.price)}{entry.origin === 'sample' && '（参考例）'}</li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Results({ items, session, onLogin, onSold }) {
   const heading = useRef(null);
   useEffect(() => { heading.current?.focus(); }, [items]);
 
@@ -166,6 +250,8 @@ function Results({ items }) {
                 <p className="difference"><strong>希望との違い</strong> {item.differences.map(({ label, desired, actual }) =>
                   `${label}は${actual}（希望：${desired}）`).join('、')}</p>
               )}
+              <PurchaseAction item={item} session={session} onLogin={onLogin} onSold={onSold} />
+              <SimilarProducts item={item} />
             </li>
           ))}
         </ul>
@@ -174,7 +260,7 @@ function Results({ items }) {
   );
 }
 
-function SearchView() {
+function SearchView({ session, onLogin }) {
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState(null);
   const [budget, setBudget] = useState('');
@@ -269,17 +355,23 @@ function SearchView() {
           <button type="submit" className="search-button" disabled={busy}>条件に合う商品を探す</button>
         </form>
       )}
-      {results && <Results items={results} />}
+      {results && (
+        <Results items={results} session={session} onLogin={onLogin}
+          onSold={(id) => setResults((items) => items?.map((item) => item.id === id ? { ...item, status: 'sold' } : item) ?? null)} />
+      )}
     </>
   );
 }
 
-function ListingView() {
+function ListingView({ session }) {
   const [categories, setCategories] = useState([]);
   const [category, setCategory] = useState('');
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState(null);
+  const [drafting, setDrafting] = useState(false);
+  const descriptionRef = useRef(null);
 
   useEffect(() => {
     request('categories').then(setCategories).catch((problem) => setError(problem.message));
@@ -287,23 +379,46 @@ function ListingView() {
 
   const fields = categories.find((entry) => entry.key === category)?.fields ?? [];
 
-  async function submit(event) {
-    event.preventDefault();
-    const values = new FormData(event.currentTarget);
+  function listingFrom(form) {
+    const values = new FormData(form);
     const price = parseYen(values.get('price'));
     if (price === null) {
       setError('出品価格は1〜100,000,000円の整数で入力してください。');
-      return;
+      return null;
     }
+    const attributes = Object.fromEntries(fields.map(({ key }) => [key, values.get(key)]));
+    attributes.brand = values.get('brand');
+    return { category, name: values.get('name'), description: values.get('description'), price, attributes };
+  }
+
+  async function makeDraft(event) {
+    const form = event.currentTarget.form;
+    if (!form.reportValidity()) return;
+    const listing = listingFrom(form);
+    if (!listing) return;
+    setDrafting(true);
+    setError('');
+    setDraft(null);
+    try {
+      const data = await request('listings/draft', { ...listing, description: '' }, session.token);
+      setDraft(data.description);
+    } catch (problem) {
+      setError(problem.message);
+    } finally {
+      setDrafting(false);
+    }
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    const listing = listingFrom(event.currentTarget);
+    if (!listing) return;
     setBusy(true);
     setSaved(false);
     setError('');
     try {
-      const attributes = Object.fromEntries(fields.map(({ key }) => [key, values.get(key)]));
-      attributes.brand = values.get('brand');
-      await request('listings', {
-        category, name: values.get('name'), description: values.get('description'), price, attributes,
-      });
+      await request('listings', listing, session.token);
+      setDraft(null);
       setSaved(true);
     } catch (problem) {
       setError(problem.message);
@@ -319,15 +434,15 @@ function ListingView() {
         <div className="field">
           <label htmlFor="category">カテゴリ</label>
           <div className="select-wrap">
-            <select id="category" value={category} required disabled={busy}
-              onChange={(event) => { setCategory(event.target.value); setSaved(false); }}>
+            <select id="category" value={category} required disabled={busy || drafting}
+              onChange={(event) => { setCategory(event.target.value); setSaved(false); setDraft(null); }}>
               <option value="">選択してください</option>
               {categories.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
             </select>
           </div>
         </div>
         {category && (
-          <fieldset className="field listing-fields" key={category} disabled={busy || saved}>
+          <fieldset className="field listing-fields" key={category} disabled={busy || drafting || saved}>
             <div className="field">
               <label htmlFor="listing-name">商品名</label>
               <input id="listing-name" name="name" type="text" maxLength={100} required />
@@ -342,8 +457,19 @@ function ListingView() {
             ))}
             <div className="field">
               <label htmlFor="description">商品説明（任意）</label>
-              <textarea id="description" name="description" maxLength={600} rows={3} />
+              <textarea id="description" name="description" ref={descriptionRef} maxLength={600} rows={3} />
             </div>
+            <button type="button" className="list-button" onClick={makeDraft}>
+              {drafting ? '下書きを作成中' : 'Geminiで説明の下書き'}
+            </button>
+            {draft !== null && (
+              <div className="draft-output">
+                <p className="description">{draft}</p>
+                <button type="button" className="list-button"
+                  onClick={() => { descriptionRef.current.value = draft; setDraft(null); }}>説明に反映</button>
+                <button type="button" className="list-button" onClick={() => setDraft(null)}>閉じる</button>
+              </div>
+            )}
             <button type="submit" className="search-button">出品を登録</button>
           </fieldset>
         )}
@@ -359,17 +485,106 @@ function ListingView() {
   );
 }
 
+function AuthView({ onLogin }) {
+  const [registering, setRegistering] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [registered, setRegistered] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const credentials = { email, password };
+      if (registering) {
+        await request('auth/register', credentials);
+        setRegistered(true);
+        setRegistering(false);
+        setPassword('');
+      } else {
+        onLogin(await request('auth/login', credentials));
+      }
+    } catch (problem) {
+      setError(problem.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <h1>{registering ? 'アカウント登録' : 'ログイン'}</h1>
+      <form className="search-form" onSubmit={submit}>
+        {registered && <p role="status">登録しました。ログインしてください。</p>}
+        <div className="field">
+          <label htmlFor="auth-email">メールアドレス</label>
+          <input id="auth-email" className="account-input" type="email" autoComplete="username" maxLength={254}
+            value={email} onChange={(event) => setEmail(event.target.value)} required />
+        </div>
+        <div className="field">
+          <label htmlFor="auth-password">パスワード{registering && '（12文字以上）'}</label>
+          <input id="auth-password" className="account-input" type="password"
+            autoComplete={registering ? 'new-password' : 'current-password'} minLength={registering ? 12 : 1}
+            maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} required />
+        </div>
+        {error && <p role="alert" className="error">{error}</p>}
+        <button type="submit" className="search-button" disabled={busy}>{registering ? '登録する' : 'ログイン'}</button>
+        <button type="button" className="list-button" disabled={busy}
+          onClick={() => { setRegistering(!registering); setRegistered(false); setError(''); setPassword(''); }}>
+          {registering ? 'ログインに戻る' : '新規登録'}
+        </button>
+      </form>
+    </>
+  );
+}
+
 function App() {
-  const [listing, setListing] = useState(false);
+  const [view, setView] = useState('search');
+  const [afterLogin, setAfterLogin] = useState('search');
+  const [session, setSession] = useState(null);
+  const [authError, setAuthError] = useState('');
+
+  function openAuth(next) {
+    setAfterLogin(next);
+    setView('auth');
+  }
+
+  async function signOut() {
+    setAuthError('');
+    try {
+      await request('auth/logout', {}, session.token);
+      setSession(null);
+      setView('search');
+    } catch (error) {
+      setAuthError(error.message);
+    }
+  }
+
   return (
     <>
       <header className="site-header">
         <div className="header-content">
           <span className="wordmark"><span className="brand-mark" aria-hidden="true">W</span>WantsAndNeeds</span>
-          <button className="list-button" type="button" onClick={() => setListing(!listing)}>{listing ? '商品を探す' : '出品'}</button>
+          <div className="header-actions">
+            {view === 'search' ? (
+              <button className="list-button" type="button" onClick={() => session ? setView('listing') : openAuth('listing')}>出品</button>
+            ) : (
+              <button className="list-button" type="button" onClick={() => setView('search')}>商品を探す</button>
+            )}
+            {session ? <button className="list-button" type="button" onClick={signOut}>ログアウト</button>
+              : view !== 'auth' && <button className="list-button" type="button" onClick={() => openAuth('search')}>ログイン</button>}
+          </div>
         </div>
       </header>
-      <main>{listing ? <ListingView /> : <SearchView />}</main>
+      <main>
+        {authError && <p className="error" role="alert">{authError}</p>}
+        <div hidden={view !== 'search'}><SearchView session={session} onLogin={() => openAuth('search')} /></div>
+        {view === 'listing' && session && <ListingView session={session} />}
+        {view === 'auth' && <AuthView onLogin={(accountSession) => { setSession(accountSession); setView(afterLogin); }} />}
+      </main>
     </>
   );
 }
