@@ -324,3 +324,140 @@ main h1 { margin: 0 0 1.15rem; font-size: clamp(1.55rem, 5vw, 2.25rem); overflow
 .home-action > h2 { margin: 0 0 1.15rem; font-size: clamp(1.55rem, 5vw, 2.25rem); overflow-wrap: anywhere; }
 .home-sell-card { grid-template-rows: minmax(3.125rem, 1fr) auto; }
 .home-sell-icon { place-self: center; color: var(--text-muted); }
+
+/* Shared navigation and the four presentation screens */
+main {
+  width: min(100% - 3rem, 72rem);
+  padding-block: clamp(1.5rem, 4vw, 3rem) 3.5rem;
+}
+main h1 { margin: 0 0 1rem; }
+.header-content { gap: 1rem; }
+.header-actions { flex: none; }
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 2.75rem;
+  border: 0;
+  padding: .25rem 0;
+  background: none;
+}
+.wordmark { width: clamp(10rem, 47vw, 17rem); }
+.home-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: auto;
+  gap: clamp(1rem, 3vw, 2rem);
+}
+.home-action {
+  display: grid;
+  grid-template-rows: auto auto;
+  gap: .9rem;
+}
+.home-action > p { color: #55565c; margin: 0 .25rem; }
+.home-card {
+  border: 1px solid #d2d2d6;
+  border-radius: 1.2rem;
+  background: #e5e5e8;
+  text-align: left;
+  min-height: clamp(10rem, 24vw, 17rem);
+  color: #242428;
+  font-size: clamp(1.5rem, 4vw, 2.35rem);
+  font-weight: 760;
+  padding: 1.35rem clamp(1.25rem, 4vw, 2rem);
+  display: grid;
+  align-items: start;
+}
+.home-card:hover { background: #dadade; border-color: #b7b7be; }
+.buy-start, .sell-start, .auth-panel { max-width: 35rem; }
+.buy-heading { margin-bottom: 1rem; flex-wrap: wrap; }
+.buy-heading h1 { margin: 0; overflow-wrap: anywhere; }
+.buy-layout {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+  gap: clamp(1rem, 3vw, 2rem);
+}
+.buy-output { min-width: 0; }
+.buy-output .results { margin-top: 1rem; }
+.buy-output .results:first-child { margin-top: 0; }
+.result-bands { padding: 1.25rem; }
+.budget-reference { font-size: .85rem; line-height: 1.5; margin: .5rem 0 0; color: #54555a; }
+.no-reference { text-decoration: underline #bd3545 1.5px; text-underline-offset: .2em; }
+.condition-label, .sell-info label, .sell-info fieldset legend { color: #626369; }
+.gemini-button {
+  background: linear-gradient(113deg, #e5eefc, #eee8fc);
+  color: #344482;
+  border-color: #bcc9ed;
+}
+.gemini-button:hover { background: linear-gradient(113deg, #d9e7fb, #e9ddfa); }
+.suggested-topics { margin: 0; padding-left: 1.4rem; }
+.photo-stage {
+  min-height: 13rem;
+  background: #ececef;
+  border: 1px dashed #b8bac2;
+  border-radius: .85rem;
+  padding: 1rem;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: .6rem;
+  min-width: 0;
+  color: #56575d;
+}
+.photo-stage label { font-weight: 700; }
+.photo-stage input { max-width: 100%; }
+.photo-stage input::file-selector-button {
+  min-height: 2.5rem;
+  background: #fafafa;
+  border: 1px solid #bdbec5;
+  border-radius: .45rem;
+  color: #313239;
+  margin-right: .55rem;
+  padding: .35rem .65rem;
+}
+.photo-stage img { max-height: 23rem; width: 100%; object-fit: contain; margin: 0; }
+.sell-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-areas: "left info" "left price" "left saved";
+  align-items: start;
+  column-gap: clamp(1rem, 3vw, 2rem);
+  row-gap: .9rem;
+}
+.sell-left { grid-area: left; display: grid; gap: .8rem; min-width: 0; }
+.sell-preview h2, .sell-info h2, .listing-price h3 { margin: 0; overflow-wrap: anywhere; }
+.sell-preview .list-button { justify-self: start; }
+.sell-info { grid-area: info; }
+.sell-info small { color: #626369; }
+.sell-price { grid-area: price; }
+.sell-price .listing-price { background: #fff; padding: 1.2rem 1.4rem; }
+.listing-price h3 { margin-bottom: .8rem; }
+.sell-action--mobile { display: none; grid-area: action; }
+.sell-saved { grid-area: saved; }
+.sell-info fieldset.field { display: grid; gap: .8rem; }
+@media (max-width: 48rem) {
+  main { width: calc(100% - 2rem); }
+  .header-content { padding-inline: 1rem; }
+  .buy-layout { grid-template-columns: 1fr; }
+  .sell-action--desktop { display: none; }
+  .sell-action--mobile { display: block; }
+  .sell-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "left" "info" "price" "action" "saved";
+  }
+}
+@media (max-width: 36rem) {
+  .home-actions { grid-template-columns: minmax(0, 1fr); gap: 1.35rem; }
+  .home-card { min-height: 7.4rem; }
+  .home-action { gap: .55rem; }
+  .search-form { padding: 1rem; }
+  .photo-stage { min-height: 10rem; }
+}
+
+.buy-submit { position: sticky; bottom: .6rem; z-index: 1; box-shadow: 0 2px 8px #23242b30; }
+@media (min-width: 48.01rem) {
+  .sell-info fieldset.field { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sell-info > fieldset > fieldset,
+  .sell-info .field:has(textarea) { grid-column: 1 / -1; }
+}

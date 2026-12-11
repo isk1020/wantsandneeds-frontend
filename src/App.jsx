@@ -230,7 +230,7 @@ function SimilarProducts({ item }) {
   );
 }
 
-function Results({ items, session, onLogin, onSold }) {
+function Results({ items, session, onLogin, onSold, onReviewConditions }) {
   const heading = useRef(null);
   useEffect(() => { heading.current?.focus(); }, [items]);
 
@@ -241,7 +241,8 @@ function Results({ items, session, onLogin, onSold }) {
         <p className="result-count">{items.length}件</p>
       </header>
       {items.length === 0 ? (
-        <div className="empty"><h3>条件に合う商品はありません</h3></div>
+        <div className="empty"><h3>条件に合う商品はありません</h3><button type="button" className="list-button" onClick={onReviewConditions}>条件を見直す</button>
+        </div>
       ) : (
         <ul className="product-list">
           {items.map((item) => (
@@ -273,11 +274,14 @@ function Results({ items, session, onLogin, onSold }) {
   );
 }
 
-function SearchView({ session, onLogin, onSell }) {
+function SearchView({ session, onLogin }) {
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState(null);
+  const categoryInput = useRef(null);
   const [budget, setBudget] = useState('');
   const [selected, setSelected] = useState({});
+  const [questionStatus, setQuestionStatus] = useState('');
+  const [generated, setGenerated] = useState([]);
   const [results, setResults] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -304,7 +308,25 @@ function SearchView({ session, onLogin, onSell }) {
     }
   }
 
+  async function suggestSearchQuestions() {
+    setBusy(true);
+    setGenerated([]);
+    setQuestionStatus('');
+    try {
+      const data = await request('listings/questions', { name: query.trim(), includeCategory: true }, session.token);
+      const questions = Array.isArray(data.questions) ? data.questions : [];
+      setGenerated(questions);
+      if (!questions.length) setQuestionStatus('Geminiの追加候補はありません。');
+    } catch {
+      setQuestionStatus('Geminiに接続できません。画面の条件で続けられます。');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function editQuery() {
+    setGenerated([]);
+    setQuestionStatus('');
     setDraft(null);
     setBudget('');
     setSelected({});
@@ -342,156 +364,114 @@ function SearchView({ session, onLogin, onSell }) {
     }
   }
 
-  const sellButton = <button className="list-button" type="button" onClick={onSell}>出品</button>;
-
   if (draft === null) {
     return (
-      <div className="home-actions">
-        <section className="home-action" aria-labelledby="find-title">
-          <h1 id="find-title">商品を探す</h1>
-          <form className="search-form" onSubmit={(event) => {
-            event.preventDefault();
-            loadSuggestions();
-          }}>
-            <div className="field">
-              <label htmlFor="product">商品名</label>
-              <input id="product" type="text" value={query} placeholder="例：エレキベース"
-                maxLength={100} required onChange={(event) => setQuery(event.target.value)} />
-            </div>
-            {error && <p className="error" role="alert">{error}</p>}
-            <button type="submit" className="search-button" disabled={busy}>価格帯・条件を見る</button>
-          </form>
-        </section>
-        <section className="home-action" aria-labelledby="sell-title">
-          <h2 id="sell-title">商品を出品する</h2>
-          <div className="search-form home-sell-card">
-            <svg className="home-sell-icon" width="40" height="40" viewBox="0 0 32 32" fill="none" stroke="currentColor"
-              strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-              <path d="M5 10.5 16 5l11 5.5v11L16 27 5 21.5v-11Z M5 10.5 16 16l11-5.5 M16 16v11 M10.5 7.75l11 5.5" />
-            </svg>
-            <button type="button" className="search-button" onClick={onSell}>出品をはじめる</button>
+      <section className="buy-start">
+        <h1>買う</h1>
+        <form className="search-form" onSubmit={(event) => { event.preventDefault(); loadSuggestions(); }}>
+          <div className="field">
+            <label htmlFor="product">商品名</label>
+            <input id="product" type="text" value={query} placeholder="例：ワイヤレスヘッドホン"
+              maxLength={100} required disabled={busy} onChange={(event) => setQuery(event.target.value)} />
           </div>
-        </section>
-      </div>
+          {error && <p className="error" role="alert">{error}</p>}
+          <button type="submit" className="search-button" disabled={busy}>価格帯・条件を見る</button>
+        </form>
+      </section>
     );
   }
 
+  const bands = draft.bands ?? [];
+
   return (
     <>
-      <div className="page-heading">
+      <div className="page-heading buy-heading">
         <h1>{query}</h1>
         <button className="list-button" type="button" onClick={editQuery} disabled={busy}>商品名を変更</button>
       </div>
-      <form className="search-form" onSubmit={submit}>
-        <div className="field">
-          <label htmlFor="search-category">検索カテゴリ</label>
-          <div className="select-wrap">
-            <select id="search-category" value={draft.categoryKey ?? ''} disabled={busy}
-              onChange={(event) => loadSuggestions(event.target.value)}>
-              <option value="">すべてのカテゴリ</option>
-              {draft.categories.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
-            </select>
+      <div className="buy-layout">
+        <form className="search-form" onSubmit={submit}>
+          <div className="budget-field">
+            <Yens id="budget" label="予算" placeholder="上限を入力" value={budget}
+              onChange={(event) => setBudget(event.target.value)} />
+            {bands.length > 0
+              ? <p className="budget-reference">参考価格帯 {bands.map(({ lower, upper }) =>
+                money(lower) + '〜' + money(upper)).join('／')}</p>
+              : <p className="budget-reference no-reference">※参考価格データがありません。</p>}
           </div>
-        </div>
-        {draft.bands.length > 0
-          ? <PriceBands category={draft.category} bands={draft.bands} budget={budget} onPick={(amount) => setBudget(String(amount))} />
-          : <p>参考価格データなし</p>}
-        <Yens id="budget" label="予算の上限" placeholder="上限を入力" value={budget}
-          onChange={(event) => setBudget(event.target.value)} />
-        <Conditions fields={draft.fields} selected={selected} onChange={changeCondition} />
-        {error && <p className="error" role="alert">{error}</p>}
-        <button type="submit" className="search-button" disabled={busy}>条件に合う商品を探す</button>
-        {sellButton}
-      </form>
-      {results && (
-        <Results items={results} session={session} onLogin={onLogin}
-          onSold={(id) => setResults((items) => items?.map((item) => item.id === id ? { ...item, status: 'sold' } : item) ?? null)} />
-      )}
+          <div className="field">
+            <label htmlFor="search-category">検索カテゴリ</label>
+            <div className="select-wrap">
+              <select id="search-category" ref={categoryInput} value={draft.categoryKey ?? ''} disabled={busy}
+                onChange={(event) => loadSuggestions(event.target.value)}>
+                <option value="">すべてのカテゴリ</option>
+                {draft.categories.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </div>
+            {draft.categoryHint && (
+              <button type="button" className="list-button" disabled={busy}
+                onClick={() => loadSuggestions(draft.categoryHint.key)}>
+                学習モデルの候補：{draft.categoryHint.label}で絞る
+              </button>
+            )}
+          </div>
+          <Conditions fields={draft.fields} selected={selected} onChange={changeCondition} />
+          {session && <button type="button" className="list-button gemini-button" disabled={busy} onClick={suggestSearchQuestions}>
+            Geminiで条件候補を追加
+          </button>}
+          {questionStatus && <small role="status">{questionStatus}</small>}
+          {generated.length > 0 && <ul aria-label="Geminiの候補" className="suggested-topics">
+            {generated.map((label, index) => <li key={index}>{label}</li>)}
+          </ul>}
+          {error && <p className="error" role="alert">{error}</p>}
+          <button type="submit" className="search-button buy-submit" disabled={busy}>条件に合う商品を探す</button>
+        </form>
+        {results && (
+          <div className="buy-output">
+            {bands.length > 0 && <section className="search-form result-bands" aria-label="価格帯">
+              <PriceBands category={draft.category} bands={bands} budget={budget} onPick={(amount) => setBudget(String(amount))} />
+            </section>}
+            <Results items={results} session={session} onLogin={onLogin}
+              onReviewConditions={() => categoryInput.current?.focus()}
+              onSold={(id) => setResults((items) => items?.map((item) => item.id === id ? { ...item, status: 'sold' } : item) ?? null)} />
+          </div>
+        )}
+      </div>
     </>
   );
 }
 
-function ListingPrice({ category, brand, condition, text, setText }) {
-  const [reference, setReference] = useState(null);
-  const [loading, setLoading] = useState(false);
+const invalidListingPrice = '出品価格は1〜100,000,000円の整数で入力してください。';
+
+function ListingPrice({ text, setText }) {
+  const [limit, setLimit] = useState(30000);
   const amount = parseYen(text);
-  const sliderValue = Math.min(100000, Math.max(500, Math.round((amount ?? 30000) / 500) * 500));
-  const normalize = (value) => value?.normalize('NFKC').trim().toLowerCase();
+  const expanded = Math.ceil((amount ?? 0) / 10000) * 10000;
+  const maximum = Math.min(100000000, Math.max(limit, expanded));
+  const sliderValue = amount ?? 5000;
 
-  if (!category.brandRequired) {
-    return <Yens id="listing-price" label="出品価格" name="price" value={text}
-      onChange={(event) => setText(event.target.value)} />;
+  function changePrice(next) {
+    const parsed = parseYen(next);
+    if (parsed !== null) setLimit(Math.max(30000, Math.ceil(parsed / 10000) * 10000));
+    setText(next);
   }
 
-  async function comparePrices() {
-    setLoading(true);
-    setReference(null);
-    try {
-      const { items } = await request('search', {
-        query: category.label, category: category.key, budget: 100000000, conditions: { required: { condition: [condition] } },
-      });
-      const matching = items.filter((item) =>
-        normalize(item.attributes.brand) === normalize(brand) && item.status !== 'sold');
-      setReference({
-        listing: matching.filter((item) => item.origin === 'listing').map((item) => item.price),
-        sample: matching.filter((item) => item.origin === 'sample').map((item) => item.price),
-      });
-    } catch {
-      setReference({ error: true });
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function describe(prices) {
-    const low = Math.min(...prices);
-    const high = Math.max(...prices);
-    return low === high ? money(low) : `${yen.format(low)}〜${money(high)}`;
-  }
-
-  // Illustrative UI fixture only. Never used to recommend or persist a real price.
-  const trial = amount >= 15000 && amount <= 50000
-    ? Math.round((70 - (amount - 28000) / 150) / 5) * 5 : null;
-  const rangeStart = trial === null ? null : Math.max(5, Math.min(90, trial - 5));
   return (
-    <section className="listing-price" aria-label="価格設定">
+    <section className="listing-price" aria-labelledby="listing-price-heading">
+      <h3 id="listing-price-heading">価格設定</h3>
       <Yens id="listing-price" label="出品価格" name="price" value={text}
-        placeholder="例：28,000" onChange={(event) => setText(event.target.value)} />
-      <input id="listing-price-slider" className="listing-price-slider" type="range" aria-label="価格スライダー"
-        aria-valuetext={money(sliderValue)} min="500" max="100000" step="500" value={sliderValue}
-        onPointerUp={(event) => { if (!text) setText(event.currentTarget.value); }}
-        onKeyDown={(event) => {
-          if (!text && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
-            setText(String(sliderValue));
-          }
-        }}
-        onChange={(event) => setText(event.target.value)} />
-      <div className="listing-price-limits" aria-hidden="true"><span>500円</span><span>100,000円</span></div>
-      <div className="listing-price-reference">
-        <button type="button" className="list-button" onClick={comparePrices} disabled={loading || !brand || !condition}>
-          {loading ? '比較中…' : '参考価格を見る'}
-        </button>
-        {reference && <div role="status">
-          {reference.error ? '参考価格を取得できませんでした。' : <>
-            {reference.listing.length > 0 && <p>同じカテゴリ・ブランド・状態の出品価格：{describe(reference.listing)}</p>}
-            {reference.sample.length > 0 && <p>サンプル出品価格：{describe(reference.sample)}</p>}
-            {!reference.listing.length && !reference.sample.length && <p>同じ条件の出品がありません。</p>}
-          </>}
-        </div>}
-      </div>
-      <p className="listing-price-note">7日以内の売れやすさ：成約データ不足</p>
-      {category.key === 'bass' && <details className="listing-price-demo">
-        <summary>売れやすさの表示デモ</summary>
-        <p>仮のベースの例。入力した商品の予測ではありません。</p>
-        <output>{rangeStart !== null
-          ? `7日以内（サンプル）：${rangeStart}〜${rangeStart + 10}%`
-          : '15,000〜50,000円の間で動かしてください。'}</output>
-      </details>}
+        onChange={(event) => changePrice(event.target.value)} />
+      <input className="listing-price-slider" type="range" aria-label="価格スライダー"
+        min="1" max={maximum} step="1" value={sliderValue}
+        aria-valuetext={money(sliderValue)}
+        onChange={(event) => setText(event.target.value)}
+        onPointerUp={(event) => { if (amount === null) setText(event.currentTarget.value); }} />
+      <div className="listing-price-limits" aria-hidden="true"><span>1円</span><span>{money(maximum)}</span></div>
     </section>
   );
 }
 
-function ListingView({ session }) {
+function ListingView({ session, onLogin }) {
   const [categories, setCategories] = useState([]);
   const [category, setCategory] = useState('');
   const [error, setError] = useState('');
@@ -499,7 +479,6 @@ function ListingView({ session }) {
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
   const [brand, setBrand] = useState('');
-  const [condition, setCondition] = useState('');
   const [priceText, setPriceText] = useState('');
   const [photo, setPhoto] = useState(null);
   const [preview, setPreview] = useState('');
@@ -529,7 +508,7 @@ function ListingView({ session }) {
     const values = new FormData(form);
     const price = parseYen(values.get('price'));
     if (price === null) {
-      setError('出品価格は1〜100,000,000円の整数で入力してください。');
+      setError(invalidListingPrice);
       return null;
     }
     const attributes = Object.fromEntries(fields.map(({ key }) => [key, values.get(key)]));
@@ -562,12 +541,13 @@ function ListingView({ session }) {
   async function suggest(event) {
     event.preventDefault();
     if (!name.trim() || photoError) return;
+    if (!session) { onLogin(); return; }
     setLoading(true);
     setError('');
     try {
       const data = await request('listings/questions', { name: name.trim(), includeCategory: true }, session.token);
       setCategory(data.category ?? '');
-      setQuestions(data.questions);
+      setQuestions(Array.isArray(data.questions) ? data.questions : []);
     } catch {
       setQuestions([]);
       setError('AIの候補を取得できませんでした。手入力で続けられます。');
@@ -578,6 +558,7 @@ function ListingView({ session }) {
 
   async function submit(event) {
     event.preventDefault();
+    if (!session) { onLogin(); return; }
     const listing = listingFrom(event.currentTarget);
     if (!listing) return;
     setBusy(true);
@@ -602,17 +583,23 @@ function ListingView({ session }) {
     }
   }
 
+  function listingAction(position) {
+    return <div className={`sell-action sell-action--${position}`}>
+      {!saved && <button type="submit" className="search-button" disabled={!categoryInfo || busy}>出品を登録</button>}
+    </div>;
+  }
+
   return (
     <>
-      <h1>出品する</h1>
-      <form className="search-form" hidden={questions !== null} onSubmit={suggest}>
+      <h1>売る</h1>
+      <form className="search-form sell-start" hidden={questions !== null} onSubmit={suggest}>
         <div className="field">
-          <label htmlFor="listing-photo">商品写真（任意）</label>
-          <input id="listing-photo" ref={photoInput} type="file" accept=".jpg,.jpeg,.png,.webp" disabled={loading} onChange={selectPhoto} />
-          {preview && <>
-            <img className="listing-photo" src={preview} alt="選択した商品写真" />
-            <button type="button" className="list-button" disabled={loading} onClick={clearPhoto}>写真を外す</button>
-          </>}
+          <div className="photo-stage">
+            {preview && <img className="listing-photo" src={preview} alt="選択した商品写真" />}
+            <label htmlFor="listing-photo">写真（任意）</label>
+            <input id="listing-photo" ref={photoInput} type="file" accept=".jpg,.jpeg,.png,.webp" disabled={loading} onChange={selectPhoto} />
+            {preview && <button type="button" className="list-button" disabled={loading} onClick={clearPhoto}>写真を外す</button>}
+          </div>
           {photoError && <>
             <p className="error" role="alert">{photoError}</p>
             <button type="button" className="list-button" onClick={clearPhoto}>写真なしで続ける</button>
@@ -629,23 +616,30 @@ function ListingView({ session }) {
         <button type="button" className="list-button" disabled={loading || !name.trim() || !!photoError}
           onClick={() => { setCategory(''); setQuestions([]); setError(''); }}>手入力で続ける</button>
       </form>
-      {questions !== null && <form className="search-form" onSubmit={submit}>
-        <div className="page-heading">
+      {questions !== null && <form className="sell-layout" onSubmit={submit}>
+        <div className="sell-left">
+        <section className="search-form sell-preview" aria-label="出品内容">
+          <div className="photo-stage">
+            {preview ? <img className="listing-photo" src={preview} alt="選択した商品写真" /> : <p>写真なし</p>}
+          </div>
           <h2>{name}</h2>
           {!saved && <button type="button" className="list-button" disabled={busy} onClick={() => {
             setCategory('');
             setBrand('');
-            setCondition('');
             setQuestions(null);
             setError('');
           }}>商品名・写真を変更</button>}
+        </section>
+        {listingAction('desktop')}
         </div>
-        {preview && <img className="listing-photo" src={preview} alt="選択した商品写真" />}
+        <section className="search-form sell-info" aria-labelledby="sell-information">
+          <h2 id="sell-information">商品の情報</h2>
+          {error && <p role="alert" className="error">{error}</p>}
         <div className="field">
           <label htmlFor="category">カテゴリ</label>
           <div className="select-wrap">
             <select id="category" value={category} required disabled={busy || saved}
-              onChange={(event) => { setCategory(event.target.value); setBrand(''); setCondition(''); }}>
+              onChange={(event) => { setCategory(event.target.value); setBrand(''); }}>
               <option value="">選択してください</option>
               {categories.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
             </select>
@@ -659,8 +653,7 @@ function ListingView({ session }) {
                 value={brand} onChange={(event) => setBrand(event.target.value)} required={categoryInfo.brandRequired} />
             </div>
             {fields.map(({ key, label, values, required }) => (
-              <Select key={key} id={'listing-' + key} label={label} values={values} name={key} required={required}
-                {...(key === 'condition' ? { value: condition, onChange: (event) => setCondition(event.target.value) } : {})} />
+              <Select key={key} id={'listing-' + key} label={label} values={values} name={key} required={required} />
             ))}
             {questions.length > 0 && <fieldset className="field listing-fields">
               <legend>AIが提案した確認項目（任意）</legend>
@@ -675,22 +668,25 @@ function ListingView({ session }) {
               <label htmlFor="description">商品説明（任意）</label>
               <textarea id="description" name="description" maxLength={600} rows={3} />
             </div>
-            <ListingPrice key={JSON.stringify([category, brand.trim(), condition])}
-              category={categoryInfo} brand={brand.trim()} condition={condition} text={priceText} setText={setPriceText} />
-            <button type="submit" className="search-button">出品を登録</button>
           </fieldset>
         )}
-        {error && <p role="alert" className="error">{error}</p>}
+        </section>
+        {categoryInfo && <fieldset className="field sell-price" disabled={busy || saved}>
+          <ListingPrice text={priceText} setText={(value) => {
+            setPriceText(value);
+            if (error === invalidListingPrice && parseYen(value) !== null) setError('');
+          }} />
+        </fieldset>}
+        {listingAction('mobile')}
         {saved && (
-          <div className="page-heading">
+          <div className="page-heading sell-saved">
             <p role="status">出品を登録しました。</p>
             <button className="list-button" type="button" onClick={() => {
               setName('');
               clearPhoto();
               setCategory('');
               setBrand('');
-              setCondition('');
-              setPriceText('');
+                setPriceText('');
               setQuestions(null);
               setSaved(false);
             }}>続けて出品</button>
@@ -733,7 +729,7 @@ function AuthView({ onLogin }) {
   return (
     <>
       <h1>{registering ? 'アカウント登録' : 'ログイン'}</h1>
-      <form className="search-form" onSubmit={submit}>
+      <form className="search-form auth-panel" onSubmit={submit}>
         {registered && <p role="status">登録しました。ログインしてください。</p>}
         <div className="field">
           <label htmlFor="auth-email">メールアドレス</label>
@@ -757,9 +753,26 @@ function AuthView({ onLogin }) {
   );
 }
 
+function HomeView({ onBuy, onSell }) {
+  return (
+    <div className="home-actions" aria-label="WantsAndNeeds">
+      <div className="home-action">
+        <button className="home-card" type="button" onClick={onBuy}>買う</button>
+        <p>商品名から探す</p>
+      </div>
+      <div className="home-action">
+        <button className="home-card" type="button" onClick={onSell}>売る</button>
+        <p>写真と商品名から出品</p>
+      </div>
+    </div>
+  );
+}
+
 function App() {
-  const [view, setView] = useState('search');
-  const [afterLogin, setAfterLogin] = useState('search');
+  const [view, setView] = useState('home');
+  const [afterLogin, setAfterLogin] = useState('home');
+  const [listingStarted, setListingStarted] = useState(false);
+  const [searchVersion, setSearchVersion] = useState(0);
   const [session, setSession] = useState(null);
   const [authError, setAuthError] = useState('');
 
@@ -768,12 +781,18 @@ function App() {
     setView('auth');
   }
 
+  function goHome() {
+    setSearchVersion((version) => version + 1);
+    setListingStarted(false);
+    setView('home');
+  }
+
   async function signOut() {
     setAuthError('');
     try {
       await request('auth/logout', {}, session.token);
       setSession(null);
-      setView('search');
+      goHome();
     } catch (error) {
       setAuthError(error.message);
     }
@@ -783,21 +802,25 @@ function App() {
     <>
       <header className="site-header">
         <div className="header-content">
-          <img className="wordmark" src={wordmark} alt="WantsAndNeeds" width="739" height="82" />
+          <button className="brand-link" aria-label="WantsAndNeeds トップへ" type="button" onClick={goHome}>
+            <img className="wordmark" src={wordmark} alt="WantsAndNeeds" width="739" height="82" />
+          </button>
           <div className="header-actions">
-            {view !== 'search' && (
-              <button className="list-button" type="button" onClick={() => setView('search')}>商品を探す</button>
-            )}
             {session ? <button className="list-button" type="button" onClick={signOut}>ログアウト</button>
-              : view !== 'auth' && <button className="list-button" type="button" onClick={() => openAuth('search')}>ログイン</button>}
+              : view !== 'auth' && <button className="list-button" type="button" onClick={() => openAuth(view)}>ログイン</button>}
           </div>
         </div>
       </header>
       <main>
         {authError && <p className="error" role="alert">{authError}</p>}
-        <div hidden={view !== 'search'}><SearchView session={session} onLogin={() => openAuth('search')}
-          onSell={() => session ? setView('listing') : openAuth('listing')} /></div>
-        {view === 'listing' && session && <ListingView session={session} />}
+        {view === 'home' && <HomeView onBuy={() => setView('search')} onSell={() => {
+          setListingStarted(true);
+          setView('listing');
+        }} />}
+        <div hidden={view !== 'search'}><SearchView key={searchVersion} session={session} onLogin={() => openAuth('search')} /></div>
+        {listingStarted && <div hidden={view !== 'listing'}>
+          <ListingView session={session} onLogin={() => openAuth('listing')} />
+        </div>}
         {view === 'auth' && <AuthView onLogin={(accountSession) => { setSession(accountSession); setView(afterLogin); }} />}
       </main>
     </>
