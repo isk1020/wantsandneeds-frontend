@@ -1,0 +1,211 @@
+{
+  "kind": "headphone-demo-v1",
+  "inventorySHA256": "fd52043be8fc2e36ca78a9efd0c7d4d800d3222051eb8efeca83078c8696f432",
+  "trainingRows": 85,
+  "groups": {
+    "new": {
+      "count": 15,
+      "median": 14700,
+      "lower": 13300,
+      "upper": 16550
+    },
+    "new|anc:yes": {
+      "count": 13,
+      "median": 14800,
+      "lower": 14300,
+      "upper": 17800
+    },
+    "new|anc:yes|connection:bluetooth": {
+      "count": 13,
+      "median": 14800,
+      "lower": 14300,
+      "upper": 17800
+    },
+    "new|anc:yes|operation:untested": {
+      "count": 9,
+      "median": 15100,
+      "lower": 14700,
+      "upper": 17800
+    },
+    "new|anc:yes|operation:untested|connection:bluetooth": {
+      "count": 9,
+      "median": 15100,
+      "lower": 14700,
+      "upper": 17800
+    },
+    "new|connection:bluetooth": {
+      "count": 15,
+      "median": 14700,
+      "lower": 13300,
+      "upper": 16550
+    },
+    "new|operation:untested": {
+      "count": 10,
+      "median": 14950,
+      "lower": 14250,
+      "upper": 17175
+    },
+    "new|operation:untested|connection:bluetooth": {
+      "count": 10,
+      "median": 14950,
+      "lower": 14250,
+      "upper": 17175
+    },
+    "new|operation:working": {
+      "count": 5,
+      "median": 14300,
+      "lower": 12500,
+      "upper": 14600
+    },
+    "new|operation:working|connection:bluetooth": {
+      "count": 5,
+      "median": 14300,
+      "lower": 12500,
+      "upper": 14600
+    },
+    "used_clean": {
+      "count": 40,
+      "median": 11800,
+      "lower": 9850,
+      "upper": 12925
+    },
+    "used_clean|anc:no": {
+      "count": 5,
+      "median": 3500,
+      "lower": 3100,
+      "upper": 3600
+    },
+    "used_clean|anc:no|connection:bluetooth": {
+      "count": 5,
+      "median": 3500,
+      "lower": 3100,
+      "upper": 3600
+    },
+    "used_clean|anc:no|operation:working": {
+      "count": 5,
+      "median": 3500,
+      "lower": 3100,
+      "upper": 3600
+    },
+    "used_clean|anc:no|operation:working|connection:bluetooth": {
+      "count": 5,
+      "median": 3500,
+      "lower": 3100,
+      "upper": 3600
+    },
+    "used_clean|anc:yes": {
+      "count": 35,
+      "median": 12100,
+      "lower": 10900,
+      "upper": 13100
+    },
+    "used_clean|anc:yes|connection:bluetooth": {
+      "count": 35,
+      "median": 12100,
+      "lower": 10900,
+      "upper": 13100
+    },
+    "used_clean|anc:yes|operation:working": {
+      "count": 35,
+      "median": 12100,
+      "lower": 10900,
+      "upper": 13100
+    },
+    "used_clean|anc:yes|operation:working|connection:bluetooth": {
+      "count": 35,
+      "median": 12100,
+      "lower": 10900,
+      "upper": 13100
+    },
+    "used_clean|connection:bluetooth": {
+      "count": 40,
+      "median": 11800,
+      "lower": 9850,
+      "upper": 12925
+    },
+    "used_clean|operation:working": {
+      "count": 40,
+      "median": 11800,
+      "lower": 9850,
+      "upper": 12925
+    },
+    "used_clean|operation:working|connection:bluetooth": {
+      "count": 40,
+      "median": 11800,
+      "lower": 9850,
+      "upper": 12925
+    },
+    "used_damaged": {
+      "count": 30,
+      "median": 10200,
+      "lower": 8100,
+      "upper": 10775
+    },
+    "used_damaged|anc:yes": {
+      "count": 26,
+      "median": 10300,
+      "lower": 9600,
+      "upper": 10800
+    },
+    "used_damaged|anc:yes|connection:bluetooth": {
+      "count": 26,
+      "median": 10300,
+      "lower": 9600,
+      "upper": 10800
+    },
+    "used_damaged|anc:yes|operation:untested": {
+      "count": 13,
+      "median": 10600,
+      "lower": 10300,
+      "upper": 11400
+    },
+    "used_damaged|anc:yes|operation:untested|connection:bluetooth": {
+      "count": 13,
+      "median": 10600,
+      "lower": 10300,
+      "upper": 11400
+    },
+    "used_damaged|anc:yes|operation:working": {
+      "count": 13,
+      "median": 9900,
+      "lower": 7900,
+      "upper": 10500
+    },
+    "used_damaged|anc:yes|operation:working|connection:bluetooth": {
+      "count": 13,
+      "median": 9900,
+      "lower": 7900,
+      "upper": 10500
+    },
+    "used_damaged|connection:bluetooth": {
+      "count": 30,
+      "median": 10200,
+      "lower": 8100,
+      "upper": 10775
+    },
+    "used_damaged|operation:untested": {
+      "count": 15,
+      "median": 10500,
+      "lower": 9750,
+      "upper": 11300
+    },
+    "used_damaged|operation:untested|connection:bluetooth": {
+      "count": 15,
+      "median": 10500,
+      "lower": 9750,
+      "upper": 11300
+    },
+    "used_damaged|operation:working": {
+      "count": 15,
+      "median": 9600,
+      "lower": 7050,
+      "upper": 10400
+    },
+    "used_damaged|operation:working|connection:bluetooth": {
+      "count": 15,
+      "median": 9600,
+      "lower": 7050,
+      "upper": 10400
+    }
+  }
+}

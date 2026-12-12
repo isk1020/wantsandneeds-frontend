@@ -7,7 +7,7 @@ const LISTING_BODY_LIMIT = 4 * Math.ceil(2 * 1024 * 1024 / 3) + 16 * 1024;
 const PHOTO_PATH = /^\/api\/listings\/[A-Za-z0-9_-]{1,100}\/photo$/;
 const PATHS = {
   GET: /^(?:\/api\/(?:categories|suggestions)|\/api\/listings\/[A-Za-z0-9_-]{1,100}\/(?:similar|photo))$/,
-  POST: /^(?:\/api\/(?:search|listings|listings\/(?:draft|questions)|auth\/(?:login|logout|register))|\/api\/listings\/[A-Za-z0-9_-]{1,100}\/purchase)$/,
+  POST: /^(?:\/api\/(?:search|demo-price-band|listings|listings\/(?:draft|questions)|auth\/(?:login|logout|register))|\/api\/listings\/[A-Za-z0-9_-]{1,100}\/purchase)$/,
 };
 
 let cachedToken;

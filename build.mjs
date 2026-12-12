@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
+import { validHeadphonePriceModel } from './src/headphone-price-model.js';
 
 const onVercel = process.env.VERCEL === '1';
 let apiOrigin = '';
@@ -12,6 +13,19 @@ if (!onVercel) {
   apiOrigin = localOrigin.origin;
 }
 
+let headphonePriceModel = null;
+if (!onVercel && process.env.WAN_HEADPHONE_PRICE_MODEL) {
+  headphonePriceModel = JSON.parse(await readFile(process.env.WAN_HEADPHONE_PRICE_MODEL, 'utf8'));
+  if (!validHeadphonePriceModel(headphonePriceModel)) {
+    throw new Error('Invalid or unsupported Japanese headphone price artifact.');
+  }
+}
+
+const submissionDemo = process.env.WAN_SUBMISSION_DEMO === '1';
+const demoHeadphoneModel = submissionDemo
+  ? JSON.parse(await readFile('src/demo-headphone-artifact.json', 'utf8'))
+  : null;
+
 const bundle = await build({
   entryPoints: ['src/App.jsx'],
   bundle: true,
@@ -21,6 +35,9 @@ const bundle = await build({
   define: {
     'process.env.NODE_ENV': '"production"',
     __WAN_API_ORIGIN__: JSON.stringify(apiOrigin),
+    __WAN_SUBMISSION_DEMO__: JSON.stringify(submissionDemo),
+    __WAN_HEADPHONE_PRICE_MODEL__: JSON.stringify(headphonePriceModel),
+    __WAN_DEMO_HEADPHONE_MODEL__: JSON.stringify(demoHeadphoneModel),
   },
   write: false,
 });
@@ -30,7 +47,7 @@ const html = `<!doctype html>
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <meta name="description" content="出品から条件に合う商品を探すフリーマーケット。">
   <title>WantsAndNeeds</title>
   <style>${css}</style>
